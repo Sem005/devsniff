@@ -1,26 +1,69 @@
 @import "tailwindcss";
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --surface-canvas: #06131c;
+  --surface-card: rgba(17, 34, 46, 0.82);
+  --surface-contrast: #07131d;
+  --accent: #f3b562;
+  --accent-soft: rgba(243, 181, 98, 0.14);
+  --ink-strong: #f6f1e7;
+  --ink-soft: #94a9b5;
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --color-background: var(--surface-canvas);
+  --color-foreground: var(--ink-strong);
+  --font-sans: "Bahnschrift", "Aptos", "Segoe UI", sans-serif;
+  --font-mono: "Cascadia Code", "IBM Plex Mono", "Consolas", monospace;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+* {
+  box-sizing: border-box;
+}
+
+html {
+  background:
+    radial-gradient(circle at top left, rgba(47, 91, 119, 0.45), transparent 36%),
+    radial-gradient(circle at 85% 15%, rgba(243, 181, 98, 0.14), transparent 24%),
+    linear-gradient(180deg, #07131d 0%, #091923 48%, #06121b 100%);
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background: transparent;
+  color: var(--ink-strong);
+  font-family: "Bahnschrift", "Aptos", "Segoe UI", sans-serif;
+}
+
+::selection {
+  background: rgba(243, 181, 98, 0.32);
+  color: var(--ink-strong);
+}
+
+.glass-panel {
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.04), rgba(255, 255, 255, 0.02)),
+    var(--surface-card);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.04),
+    0 24px 70px rgba(1, 8, 14, 0.4);
+  backdrop-filter: blur(18px);
+}
+
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+::-webkit-scrollbar-track {
+  background: rgba(255, 255, 255, 0.03);
+}
+
+::-webkit-scrollbar-thumb {
+  border-radius: 999px;
+  background: rgba(148, 169, 181, 0.4);
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(243, 181, 98, 0.6);
 }

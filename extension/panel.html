@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>DevSniff Panel</title>
+    <link rel="stylesheet" href="panel.css" />
+  </head>
+  <body>
+    <div class="shell">
+      <header class="hero">
+        <div>
+          <p class="eyebrow">DevSniff</p>
+          <h1>Capture APIs, inspect payloads, generate clean code.</h1>
+          <p class="hero-copy">
+            The panel is connected to the current inspected tab through the
+            DevTools bridge and keeps its session in the extension worker.
+          </p>
+        </div>
+        <div class="bridge-state" id="bridgeState">Connecting bridge…</div>
+      </header>
+
+      <section class="metrics">
+        <article class="metric-card">
+          <span class="metric-label">Captured calls</span>
+          <strong class="metric-value" id="capturedCount">0</strong>
+          <span class="metric-helper">Worker session memory</span>
+        </article>
+        <article class="metric-card">
+          <span class="metric-label">Visible after filters</span>
+          <strong class="metric-value" id="visibleCount">0</strong>
+          <span class="metric-helper">Search + method + API only</span>
+        </article>
+        <article class="metric-card">
+          <span class="metric-label">Headers kept for snippets</span>
+          <strong class="metric-value" id="headerCount">0</strong>
+          <span class="metric-helper">Browser noise removed</span>
+        </article>
+      </section>
+
+      <section class="toolbar">
+        <label class="field field-grow">
+          <span>Search URL</span>
+          <input
+            autocomplete="off"
+            id="searchInput"
+            placeholder="projects, auth, graphql..."
+            type="search"
+          />
+        </label>
+
+        <label class="field">
+          <span>Method</span>
+          <select id="methodFilter"></select>
+        </label>
+
+        <label class="toggle">
+          <input checked id="apiOnlyToggle" type="checkbox" />
+          <span>API only</span>
+        </label>
+
+        <button class="ghost-button" id="clearButton" type="button">Clear</button>
+      </section>
+
+      <main class="workspace">
+        <section class="panel-card request-feed">
+          <div class="section-head">
+            <div>
+              <p class="section-kicker">Session Capture</p>
+              <h2>Request feed</h2>
+            </div>
+            <span class="section-counter" id="requestSummary">0 visible</span>
+          </div>
+          <div class="request-list" id="requestList"></div>
+        </section>
+
+        <section class="workspace-column">
+          <section class="panel-card">
+            <div class="section-head">
+              <div>
+                <p class="section-kicker">Request Details</p>
+                <h2 id="detailTitle">Select a request</h2>
+                <p class="detail-url" id="detailUrl"></p>
+              </div>
+              <div class="tab-row" id="detailTabs"></div>
+            </div>
+            <div class="detail-meta" id="detailMeta"></div>
+            <pre class="code-block" id="detailContent">Select a request to inspect headers, payload and response.</pre>
+          </section>
+
+          <section class="panel-card">
+            <div class="section-head">
+              <div>
+                <p class="section-kicker">Code Generation</p>
+                <h2>Fetch, Axios, TypeScript</h2>
+              </div>
+              <button class="primary-button" id="copyButton" type="button">
+                Copy fetch
+              </button>
+            </div>
+            <div class="tab-row" id="snippetTabs"></div>
+            <pre class="code-block" id="codeContent">Select a request to generate code.</pre>
+          </section>
+        </section>
+      </main>
+    </div>
+
+    <script type="module" src="panel.mjs"></script>
+  </body>
+</html>

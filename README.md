@@ -1,36 +1,83 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# DevSniff Starter
+
+Starter Next.js pour maquetter et coder DevSniff avant de brancher les APIs Chrome DevTools.
+
+Le projet fournit deja:
+
+- une UI de panneau reseau inspiree des DevTools
+- des captures mockees de requetes API
+- un filtrage recherche + methode
+- un detail headers / payload / response
+- des generateurs `fetch`, `axios` et `typescript`
+- un nettoyage de headers "bruiteux"
 
 ## Getting Started
 
-First, run the development server:
+Lancer le serveur de dev:
 
 ```bash
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Puis ouvrir [http://localhost:3000](http://localhost:3000).
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Structure
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+```txt
+app/
+  layout.tsx
+  page.tsx
+src/
+  panel/
+    devsniff-starter.tsx
+  shared/
+    mocks/
+    types/
+  generators/
+    fetch.ts
+    axios.ts
+    typescript.ts
+  utils/
+    devsniff.ts
+```
 
-## Learn More
+## Fichiers a modifier en premier
 
-To learn more about Next.js, take a look at the following resources:
+- `src/shared/mocks/captured-requests.ts`
+  pour enrichir les cas de donnees de demo
+- `src/generators/*`
+  pour ajuster le code produit par format
+- `src/panel/devsniff-starter.tsx`
+  pour brancher la vraie source de donnees ou faire evoluer l'UX
+- `src/utils/devsniff.ts`
+  pour affiner les regles de filtrage et de nettoyage de headers
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Etape suivante conseillee
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+Remplacer `mockCapturedRequests` par un adaptateur de capture reel issu de l'extension Chrome:
 
-## Deploy on Vercel
+1. creer une couche `src/adapters/devtools`
+2. mapper les objets Chrome vers `CapturedRequest`
+3. injecter cette source dans le panneau
+4. garder les generateurs inchanges
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+## Verification
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+```bash
+npm run lint
+npm run build
+```
+
+Le starter reste volontairement mock-driven pour accelerer le design produit avant l'integration MV3.
+
+## Extension Chrome
+
+Un scaffold Chrome DevTools MV3 autonome est maintenant disponible dans `extension/`.
+
+- page DevTools
+- panneau `DevSniff`
+- bridge de capture via background worker
+- session par onglet
+- UI de filtre, details et generation de code
+
+Voir [extension/README.md](d:/code/dev/devsniff/extension/README.md) pour le chargement en mode unpacked.
