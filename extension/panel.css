@@ -398,6 +398,25 @@ select {
   gap: 12px;
 }
 
+.copy-feedback {
+  margin: 0;
+  color: var(--ink-soft);
+  font-size: 13px;
+  line-height: 1.7;
+}
+
+.copy-feedback[data-state="copied"] {
+  color: var(--success);
+}
+
+.copy-feedback[data-state="copying"] {
+  color: var(--accent-strong);
+}
+
+.copy-feedback[data-state="error"] {
+  color: var(--danger);
+}
+
 .code-block {
   margin: 0;
   overflow: auto;

@@ -1,5 +1,11 @@
 import { generateSnippet } from "./shared/codegen.mjs";
 import {
+  COPY_FEEDBACK_RESET_MS,
+  copyTextToClipboard,
+  getCopyButtonLabel,
+  getCopyFeedbackMessage,
+} from "./shared/clipboard-utils.mjs";
+import {
   cleanHeaders,
   DETAIL_TABS,
   escapeHtml,
@@ -32,6 +38,7 @@ const detailContent = document.querySelector("#detailContent");
 const snippetTabs = document.querySelector("#snippetTabs");
 const codeContent = document.querySelector("#codeContent");
 const copyButton = document.querySelector("#copyButton");
+const copyFeedback = document.querySelector("#copyFeedback");
 
 const urlParams = new URLSearchParams(window.location.search);
 const tabId = Number(urlParams.get("tabId") ?? "-1");
@@ -43,12 +50,14 @@ const state = {
   selectedRequestId: null,
   detailTab: "response",
   snippetTab: "fetch",
+  copyStatus: "idle",
   filters: {
     search: "",
     method: "ALL",
     apiOnly: true,
   },
 };
+let copyResetTimer = null;
 
 methodFilter.innerHTML = METHOD_OPTIONS.map((method) => {
   return `<option value="${method}">${method}</option>`;
@@ -80,6 +89,7 @@ apiOnlyToggle.addEventListener("change", (event) => {
 clearButton.addEventListener("click", () => {
   state.requests = [];
   state.selectedRequestId = null;
+  resetCopyFeedback();
   render();
   port.postMessage({
     type: "session:clear",
@@ -95,6 +105,7 @@ requestList.addEventListener("click", (event) => {
   }
 
   state.selectedRequestId = target.dataset.requestId;
+  resetCopyFeedback();
   render();
 });
 
@@ -117,6 +128,7 @@ snippetTabs.addEventListener("click", (event) => {
   }
 
   state.snippetTab = target.dataset.snippetTab;
+  resetCopyFeedback();
   render();
 });
 
@@ -127,21 +139,18 @@ copyButton.addEventListener("click", async () => {
     return;
   }
 
-  try {
-    await navigator.clipboard.writeText(
-      generateSnippet(selectedRequest, state.snippetTab),
-    );
+  state.copyStatus = "copying";
+  renderCopyFeedback(selectedRequest);
 
-    copyButton.textContent = "Copied!";
-    window.setTimeout(() => {
-      copyButton.textContent = `Copy ${state.snippetTab}`;
-    }, 1400);
+  try {
+    await copyTextToClipboard(generateSnippet(selectedRequest, state.snippetTab));
+    state.copyStatus = "copied";
   } catch {
-    copyButton.textContent = "Copy failed";
-    window.setTimeout(() => {
-      copyButton.textContent = `Copy ${state.snippetTab}`;
-    }, 1400);
+    state.copyStatus = "error";
   }
+
+  renderCopyFeedback(selectedRequest);
+  scheduleCopyReset();
 });
 
 port.onMessage.addListener((message) => {
@@ -179,6 +188,27 @@ function getVisibleRequests() {
   return filterRequests(state.requests, state.filters);
 }
 
+function resetCopyFeedback() {
+  state.copyStatus = "idle";
+
+  if (copyResetTimer !== null) {
+    window.clearTimeout(copyResetTimer);
+    copyResetTimer = null;
+  }
+}
+
+function scheduleCopyReset() {
+  if (copyResetTimer !== null) {
+    window.clearTimeout(copyResetTimer);
+  }
+
+  copyResetTimer = window.setTimeout(() => {
+    state.copyStatus = "idle";
+    copyResetTimer = null;
+    renderCopyFeedback(getSelectedRequest());
+  }, COPY_FEEDBACK_RESET_MS);
+}
+
 function getSelectedRequest() {
   const visibleRequests = getVisibleRequests();
 
@@ -205,8 +235,6 @@ function render() {
     selectedRequest ? cleanHeaders(selectedRequest.requestHeaders).length : 0,
   );
   requestSummary.textContent = `${visibleRequests.length} visible`;
-  copyButton.disabled = !selectedRequest;
-  copyButton.textContent = `Copy ${state.snippetTab}`;
 
   renderBridgeState();
   renderRequestFeed(visibleRequests);
@@ -214,6 +242,7 @@ function render() {
   renderSnippetTabs();
   renderDetails(selectedRequest);
   renderCode(selectedRequest);
+  renderCopyFeedback(selectedRequest);
 }
 
 function renderBridgeState() {
@@ -324,4 +353,15 @@ function renderCode(selectedRequest) {
   }
 
   codeContent.textContent = generateSnippet(selectedRequest, state.snippetTab);
+}
+
+function renderCopyFeedback(selectedRequest) {
+  const feedbackState = selectedRequest ? state.copyStatus : "idle";
+
+  copyButton.disabled = !selectedRequest || state.copyStatus === "copying";
+  copyButton.textContent = getCopyButtonLabel(state.snippetTab, feedbackState);
+  copyFeedback.dataset.state = selectedRequest ? feedbackState : "empty";
+  copyFeedback.textContent = selectedRequest
+    ? getCopyFeedbackMessage(state.snippetTab, feedbackState)
+    : "Select a request to unlock clipboard export.";
 }

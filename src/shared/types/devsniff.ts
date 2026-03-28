@@ -28,9 +28,11 @@ export interface CapturedRequest {
   requestBody?: string;
   responseBody?: string;
   responseMimeType: string;
+  isApiCandidate?: boolean;
 }
 
 export interface FilterState {
   search: string;
   method: MethodFilter;
+  apiOnly?: boolean;
 }

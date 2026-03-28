@@ -1,13 +1,78 @@
-const sessions = new Map();
+const SESSION_LIMIT = 300;
 const panelPortsByTab = new Map();
 const devtoolsPortsByTab = new Map();
+const pendingSessionLoads = new Map();
+const sessions = new Map();
 
-function ensureSession(tabId) {
-  if (!sessions.has(tabId)) {
-    sessions.set(tabId, {
-      requests: [],
-      updatedAt: Date.now(),
+function createEmptySession() {
+  return {
+    requests: [],
+    updatedAt: Date.now(),
+  };
+}
+
+function getSessionStorageKey(tabId) {
+  return `devsniff:session:${tabId}`;
+}
+
+async function loadStoredSession(tabId) {
+  const key = getSessionStorageKey(tabId);
+
+  try {
+    const result = await chrome.storage.session.get(key);
+    return result[key] ?? null;
+  } catch (error) {
+    console.warn("[DevSniff] Unable to load a persisted session", error);
+    return null;
+  }
+}
+
+async function persistSession(tabId) {
+  const session = sessions.get(tabId);
+
+  if (!session) {
+    return;
+  }
+
+  try {
+    await chrome.storage.session.set({
+      [getSessionStorageKey(tabId)]: session,
     });
+  } catch (error) {
+    console.warn("[DevSniff] Unable to persist the session", error);
+  }
+}
+
+async function removePersistedSession(tabId) {
+  try {
+    await chrome.storage.session.remove(getSessionStorageKey(tabId));
+  } catch (error) {
+    console.warn("[DevSniff] Unable to remove the persisted session", error);
+  }
+}
+
+async function ensureSession(tabId) {
+  if (!sessions.has(tabId)) {
+    if (!pendingSessionLoads.has(tabId)) {
+      pendingSessionLoads.set(
+        tabId,
+        (async () => {
+          const storedSession = await loadStoredSession(tabId);
+          const session = storedSession ?? createEmptySession();
+
+          sessions.set(tabId, session);
+          pendingSessionLoads.delete(tabId);
+
+          if (!storedSession) {
+            await persistSession(tabId);
+          }
+
+          return session;
+        })(),
+      );
+    }
+
+    return pendingSessionLoads.get(tabId);
   }
 
   return sessions.get(tabId);
@@ -21,8 +86,8 @@ function getPanelPorts(tabId) {
   return panelPortsByTab.get(tabId);
 }
 
-function broadcastSession(tabId) {
-  const session = ensureSession(tabId);
+async function broadcastSession(tabId) {
+  const session = await ensureSession(tabId);
   const ports = getPanelPorts(tabId);
 
   for (const port of ports) {
@@ -38,12 +103,14 @@ function broadcastSession(tabId) {
   }
 }
 
-function registerPanelPort(tabId, port) {
+async function registerPanelPort(tabId, port) {
   getPanelPorts(tabId).add(port);
+
+  const session = await ensureSession(tabId);
   port.postMessage({
     type: "session:updated",
-    requests: ensureSession(tabId).requests,
-    updatedAt: ensureSession(tabId).updatedAt,
+    requests: session.requests,
+    updatedAt: session.updatedAt,
   });
 }
 
@@ -61,33 +128,41 @@ function unregisterPanelPort(tabId, port) {
   }
 }
 
-function registerDevtoolsPort(tabId, port) {
+async function registerDevtoolsPort(tabId, port) {
   devtoolsPortsByTab.set(tabId, port);
-  ensureSession(tabId);
+  await ensureSession(tabId);
 }
 
-function unregisterDevtoolsPort(tabId, port) {
+async function unregisterDevtoolsPort(tabId, port) {
   if (devtoolsPortsByTab.get(tabId) !== port) {
     return;
   }
 
   devtoolsPortsByTab.delete(tabId);
+  pendingSessionLoads.delete(tabId);
   sessions.delete(tabId);
   panelPortsByTab.delete(tabId);
+  await removePersistedSession(tabId);
 }
 
-function addCapturedRequest(tabId, request) {
-  const session = ensureSession(tabId);
-  session.requests = [request, ...session.requests].slice(0, 300);
+async function addCapturedRequest(tabId, request) {
+  const session = await ensureSession(tabId);
+
+  session.requests = [request, ...session.requests].slice(0, SESSION_LIMIT);
   session.updatedAt = Date.now();
-  broadcastSession(tabId);
+
+  await persistSession(tabId);
+  await broadcastSession(tabId);
 }
 
-function clearSession(tabId) {
-  const session = ensureSession(tabId);
+async function clearSession(tabId) {
+  const session = await ensureSession(tabId);
+
   session.requests = [];
   session.updatedAt = Date.now();
-  broadcastSession(tabId);
+
+  await persistSession(tabId);
+  await broadcastSession(tabId);
 }
 
 chrome.runtime.onConnect.addListener((port) => {
@@ -98,32 +173,37 @@ chrome.runtime.onConnect.addListener((port) => {
       return;
     }
 
-    switch (message.type) {
-      case "devtools:init":
-        tabId = message.tabId;
-        registerDevtoolsPort(tabId, port);
-        break;
-      case "panel:init":
-        tabId = message.tabId;
-        registerPanelPort(tabId, port);
-        break;
-      case "capture:add":
-        addCapturedRequest(message.tabId, message.request);
-        break;
-      case "session:get":
-        tabId = message.tabId;
-        port.postMessage({
-          type: "session:updated",
-          requests: ensureSession(tabId).requests,
-          updatedAt: ensureSession(tabId).updatedAt,
-        });
-        break;
-      case "session:clear":
-        clearSession(message.tabId);
-        break;
-      default:
-        break;
-    }
+    void (async () => {
+      switch (message.type) {
+        case "devtools:init":
+          tabId = message.tabId;
+          await registerDevtoolsPort(tabId, port);
+          break;
+        case "panel:init":
+          tabId = message.tabId;
+          await registerPanelPort(tabId, port);
+          break;
+        case "capture:add":
+          await addCapturedRequest(message.tabId, message.request);
+          break;
+        case "session:get":
+          tabId = message.tabId;
+          {
+            const session = await ensureSession(tabId);
+            port.postMessage({
+              type: "session:updated",
+              requests: session.requests,
+              updatedAt: session.updatedAt,
+            });
+          }
+          break;
+        case "session:clear":
+          await clearSession(message.tabId);
+          break;
+        default:
+          break;
+      }
+    })();
   });
 
   port.onDisconnect.addListener(() => {
@@ -137,7 +217,7 @@ chrome.runtime.onConnect.addListener((port) => {
     }
 
     if (port.name === "devsniff-devtools") {
-      unregisterDevtoolsPort(tabId, port);
+      void unregisterDevtoolsPort(tabId, port);
     }
   });
 });

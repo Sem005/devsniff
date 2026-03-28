@@ -75,6 +75,10 @@ export function cleanHeaders(headers) {
   });
 }
 
+export function isJsonMimeType(mimeType) {
+  return String(mimeType ?? "").toLowerCase().includes("json");
+}
+
 export function tryParseJson(value) {
   if (!value || value.trim().length === 0) {
     return { ok: false, value: null };
@@ -108,7 +112,7 @@ export function truncateUrl(url, maxLength = 72) {
     return url;
   }
 
-  return `${url.slice(0, maxLength - 1)}…`;
+  return `${url.slice(0, maxLength - 3)}...`;
 }
 
 export function escapeHtml(value) {
@@ -153,7 +157,7 @@ export function getMethodTone(method) {
 }
 
 export function getResponseKind(request) {
-  if (request.responseMimeType?.toLowerCase().includes("json")) {
+  if (isJsonMimeType(request.responseMimeType)) {
     return "JSON";
   }
 
@@ -186,7 +190,7 @@ export function isLikelyApiRequest(request) {
   const mimeType = String(request.responseMimeType ?? "").toLowerCase();
   const method = String(request.method ?? "GET").toUpperCase();
 
-  if (STATIC_RESOURCE_HINTS.some((n) => url.includes(n))) {
+  if (STATIC_RESOURCE_HINTS.some((extension) => url.includes(extension))) {
     return false;
   }
 

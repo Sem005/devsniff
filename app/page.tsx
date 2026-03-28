@@ -47,7 +47,7 @@ export default function Home() {
         <FeatureCard
           kicker="Architecture"
           title="Shared-first modules"
-          copy="Core logic lives under src/shared, src/utils and src/generators to stay reusable when the n shell arrives."
+          copy="Core logic now lives under extension/shared, with typed wrappers in src/ so the starter and the MV3 panel stay aligned."
         />
         <FeatureCard
           kicker="Workflow"

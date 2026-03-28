@@ -1,10 +1,21 @@
 "use client";
 
-import { startTransition, useDeferredValue, useState } from "react";
+import {
+  startTransition,
+  useDeferredValue,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 import { generateSnippet } from "@/src/generators";
+import {
+  COPY_FEEDBACK_RESET_MS,
+  copyTextToClipboard,
+  getCopyButtonLabel,
+  getCopyFeedbackMessage,
+} from "@/src/shared/runtime/clipboard";
 import { mockCapturedRequests } from "@/src/shared/mocks/captured-requests";
 import type {
-  CapturedRequest,
   DetailTab,
   FilterState,
   MethodFilter,
@@ -12,17 +23,19 @@ import type {
 } from "@/src/shared/types/devsniff";
 import {
   cleanHeaders,
+  DETAIL_TABS,
   filterCapturedRequests,
   getMethodTone,
   getResponseKind,
   getStatusTone,
+  METHOD_OPTIONS,
   prettifyContent,
+  renderHeadersView,
+  SNIPPET_FORMATS,
   truncateUrl,
 } from "@/src/utils/devsniff";
 
-const methodOptions: MethodFilter[] = ["ALL", "GET", "POST", "PUT", "PATCH", "DELETE"];
-const detailTabs: DetailTab[] = ["headers", "payload", "response"];
-const snippetTabs: SnippetFormat[] = ["fetch", "axios", "typescript"];
+type CopyStatus = "idle" | "copying" | "copied" | "error";
 
 export function DevSniffStarter() {
   const [requests, setRequests] = useState(mockCapturedRequests);
@@ -31,11 +44,12 @@ export function DevSniffStarter() {
   );
   const [detailTab, setDetailTab] = useState<DetailTab>("response");
   const [snippetTab, setSnippetTab] = useState<SnippetFormat>("fetch");
-  const [copiedTab, setCopiedTab] = useState<SnippetFormat | null>(null);
+  const [copyStatus, setCopyStatus] = useState<CopyStatus>("idle");
   const [filters, setFilters] = useState<FilterState>({
     search: "",
     method: "ALL",
   });
+  const copyTimerRef = useRef<number | null>(null);
   const deferredSearch = useDeferredValue(filters.search);
   const visibleRequests = filterCapturedRequests(requests, {
     ...filters,
@@ -53,16 +67,49 @@ export function DevSniffStarter() {
     ? generateSnippet(selectedRequest, snippetTab)
     : "// Select a captured request to inspect generated code.";
 
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current !== null) {
+        window.clearTimeout(copyTimerRef.current);
+      }
+    };
+  }, []);
+
+  function resetCopyFeedback() {
+    if (copyTimerRef.current !== null) {
+      window.clearTimeout(copyTimerRef.current);
+      copyTimerRef.current = null;
+    }
+
+    setCopyStatus("idle");
+  }
+
+  function scheduleCopyReset() {
+    if (copyTimerRef.current !== null) {
+      window.clearTimeout(copyTimerRef.current);
+    }
+
+    copyTimerRef.current = window.setTimeout(() => {
+      setCopyStatus("idle");
+      copyTimerRef.current = null;
+    }, COPY_FEEDBACK_RESET_MS);
+  }
+
   async function handleCopySnippet() {
     if (!selectedRequest) {
       return;
     }
 
-    await navigator.clipboard.writeText(activeSnippet);
-    setCopiedTab(snippetTab);
-    window.setTimeout(() => {
-      setCopiedTab((currentTab) => (currentTab === snippetTab ? null : currentTab));
-    }, 1500);
+    setCopyStatus("copying");
+
+    try {
+      await copyTextToClipboard(activeSnippet);
+      setCopyStatus("copied");
+    } catch {
+      setCopyStatus("error");
+    }
+
+    scheduleCopyReset();
   }
 
   function updateSearch(search: string) {
@@ -86,6 +133,7 @@ export function DevSniffStarter() {
   function restoreDemo() {
     setRequests(mockCapturedRequests);
     setSelectedRequestId(mockCapturedRequests[0]?.id ?? null);
+    resetCopyFeedback();
   }
 
   const totalHeaders = selectedRequest
@@ -98,7 +146,7 @@ export function DevSniffStarter() {
         <MetricCard
           label="Captured calls"
           value={String(requests.length)}
-          helper="Session storage in memory"
+          helper="Mock session in component state"
         />
         <MetricCard
           label="Visible after filters"
@@ -157,7 +205,7 @@ export function DevSniffStarter() {
                 onChange={(event) => updateMethod(event.target.value as MethodFilter)}
                 value={filters.method}
               >
-                {methodOptions.map((method) => (
+                {METHOD_OPTIONS.map((method) => (
                   <option className="bg-[var(--surface-card)]" key={method} value={method}>
                     {method}
                   </option>
@@ -179,7 +227,10 @@ export function DevSniffStarter() {
                         : "border-white/8 bg-black/10 hover:border-white/16 hover:bg-black/18"
                     }`}
                     key={request.id}
-                    onClick={() => setSelectedRequestId(request.id)}
+                    onClick={() => {
+                      setSelectedRequestId(request.id);
+                      resetCopyFeedback();
+                    }}
                     type="button"
                   >
                     <div className="flex items-center justify-between gap-3">
@@ -242,7 +293,7 @@ export function DevSniffStarter() {
                 </h2>
               </div>
               <div className="flex flex-wrap gap-2">
-                {detailTabs.map((tab) => (
+                {DETAIL_TABS.map((tab) => (
                   <button
                     className={`rounded-full px-4 py-2 text-sm font-medium capitalize transition ${
                       tab === detailTab
@@ -283,7 +334,7 @@ export function DevSniffStarter() {
                 </div>
 
                 <pre className="overflow-x-auto rounded-[24px] border border-white/8 bg-[#0f1724] p-5 font-mono text-[13px] leading-6 text-slate-100">
-                  {detailTab === "headers" && renderHeaders(selectedRequest)}
+                  {detailTab === "headers" && renderHeadersView(selectedRequest)}
                   {detailTab === "payload" && prettifyContent(selectedRequest.requestBody)}
                   {detailTab === "response" && prettifyContent(selectedRequest.responseBody)}
                 </pre>
@@ -307,16 +358,16 @@ export function DevSniffStarter() {
               </div>
               <button
                 className="rounded-full bg-[var(--accent)] px-5 py-3 text-sm font-semibold text-[var(--surface-contrast)] transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
-                disabled={!selectedRequest}
+                disabled={!selectedRequest || copyStatus === "copying"}
                 onClick={handleCopySnippet}
                 type="button"
               >
-                {copiedTab === snippetTab ? "Copied!" : `Copy ${snippetTab}`}
+                {getCopyButtonLabel(snippetTab, copyStatus)}
               </button>
             </div>
 
             <div className="mt-5 flex flex-wrap gap-2">
-              {snippetTabs.map((tab) => (
+              {SNIPPET_FORMATS.map((tab) => (
                 <button
                   className={`rounded-full px-4 py-2 text-sm font-medium transition ${
                     tab === snippetTab
@@ -324,13 +375,22 @@ export function DevSniffStarter() {
                       : "border border-white/10 text-[var(--ink-soft)] hover:text-[var(--ink-strong)]"
                   }`}
                   key={tab}
-                  onClick={() => setSnippetTab(tab)}
+                  onClick={() => {
+                    setSnippetTab(tab);
+                    resetCopyFeedback();
+                  }}
                   type="button"
                 >
                   {tab}
                 </button>
               ))}
             </div>
+
+            <p className="mt-4 text-sm text-[var(--ink-soft)]">
+              {selectedRequest
+                ? getCopyFeedbackMessage(snippetTab, copyStatus)
+                : "Select a request to unlock clipboard export."}
+            </p>
 
             <pre className="mt-5 overflow-x-auto rounded-[24px] border border-white/8 bg-[#0f1724] p-5 font-mono text-[13px] leading-6 text-slate-100">
               {activeSnippet}
@@ -342,7 +402,7 @@ export function DevSniffStarter() {
       <div className="grid gap-4 lg:grid-cols-3">
         <StarterCard
           title="Shared domain"
-          copy="Types, mocks and filters live in src/shared + src/utils so the later n layer can reuse them without rework."
+          copy="The shared runtime now lives under extension/shared, and the Next starter consumes it through typed wrappers."
         />
         <StarterCard
           title="Generators ready"
@@ -384,21 +444,4 @@ function StarterCard({ copy, title }: { copy: string; title: string }) {
       <p className="mt-3 text-sm leading-7 text-[var(--ink-soft)]">{copy}</p>
     </article>
   );
-}
-
-function renderHeaders(request: CapturedRequest) {
-  const requestHeaders = request.requestHeaders
-    .map((header) => `${header.name}: ${header.value}`)
-    .join("\n");
-  const responseHeaders = request.responseHeaders
-    .map((header) => `${header.name}: ${header.value}`)
-    .join("\n");
-
-  return [
-    "# Request headers",
-    requestHeaders || "No request headers captured.",
-    "",
-    "# Response headers",
-    responseHeaders || "No response headers captured.",
-  ].join("\n");
 }

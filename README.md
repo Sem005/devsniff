@@ -51,6 +51,8 @@ src/
   pour brancher la vraie source de donnees ou faire evoluer l'UX
 - `src/utils/devsniff.ts`
   pour affiner les regles de filtrage et de nettoyage de headers
+- `extension/shared/*`
+  source de verite commune pour l'extension Chrome et le starter Next
 
 ## Etape suivante conseillee
 
@@ -77,7 +79,9 @@ Un scaffold Chrome DevTools MV3 autonome est maintenant disponible dans `extensi
 - page DevTools
 - panneau `DevSniff`
 - bridge de capture via background worker
-- session par onglet
+- session par onglet persistée dans `chrome.storage.session`
 - UI de filtre, details et generation de code
+- copier presse-papiers avec feedback fin
+- noyau runtime mutualise dans `extension/shared/*`
 
 Voir [extension/README.md](d:/code/dev/devsniff/extension/README.md) pour le chargement en mode unpacked.
