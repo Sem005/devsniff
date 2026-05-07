@@ -21,8 +21,16 @@ interface RequestUtilsRuntime {
   getResponseKind(request: CapturedRequest): string;
   getStatusTone(status: number): string;
   isJsonMimeType(mimeType: string): boolean;
-  prettifyContent(value?: string): string;
-  renderHeadersView(request: CapturedRequest): string;
+  prettifyContent(value?: string, emptyLabel?: string): string;
+  renderHeadersView(
+    request: CapturedRequest,
+    labels?: {
+      requestTitle?: string;
+      responseTitle?: string;
+      emptyRequest?: string;
+      emptyResponse?: string;
+    },
+  ): string;
   truncateUrl(url: string, maxLength?: number): string;
   tryParseJson(value?: string): { ok: boolean; value: unknown };
 }
@@ -60,12 +68,20 @@ export function isJsonMimeType(mimeType: string) {
   return sharedRuntime.isJsonMimeType(mimeType);
 }
 
-export function prettifyContent(value?: string) {
-  return sharedRuntime.prettifyContent(value);
+export function prettifyContent(value?: string, emptyLabel?: string) {
+  return sharedRuntime.prettifyContent(value, emptyLabel);
 }
 
-export function renderHeadersView(request: CapturedRequest) {
-  return sharedRuntime.renderHeadersView(request);
+export function renderHeadersView(
+  request: CapturedRequest,
+  labels?: {
+    requestTitle?: string;
+    responseTitle?: string;
+    emptyRequest?: string;
+    emptyResponse?: string;
+  },
+) {
+  return sharedRuntime.renderHeadersView(request, labels);
 }
 
 export function truncateUrl(url: string, maxLength?: number) {

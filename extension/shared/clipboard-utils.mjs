@@ -1,5 +1,11 @@
 export const COPY_FEEDBACK_RESET_MS = 1600;
 
+function interpolate(template, values = {}) {
+  return Object.entries(values).reduce((output, [key, value]) => {
+    return output.replaceAll(`{{${key}}}`, String(value));
+  }, String(template ?? ""));
+}
+
 export async function copyTextToClipboard(value) {
   if (navigator.clipboard?.writeText) {
     await navigator.clipboard.writeText(value);
@@ -31,34 +37,64 @@ export async function copyTextToClipboard(value) {
   return "execCommand";
 }
 
-export function getCopyButtonLabel(format, status) {
+export function getCopyButtonLabel(format, status, labels = {}) {
   const normalizedFormat = String(format ?? "code");
 
   switch (status) {
     case "copying":
-      return `Copying ${normalizedFormat}...`;
+      return interpolate(labels.copying ?? "Copying {{format}}...", {
+        format: normalizedFormat,
+      });
     case "copied":
-      return `Copied ${normalizedFormat}`;
+      return interpolate(labels.copied ?? "Copied {{format}}", {
+        format: normalizedFormat,
+      });
     case "error":
-      return `Retry ${normalizedFormat}`;
+      return interpolate(labels.error ?? "Retry {{format}}", {
+        format: normalizedFormat,
+      });
     case "idle":
     default:
-      return `Copy ${normalizedFormat}`;
+      return interpolate(labels.idle ?? "Copy {{format}}", {
+        format: normalizedFormat,
+      });
   }
 }
 
-export function getCopyFeedbackMessage(format, status) {
+export function getCopyFeedbackMessage(format, status, labels = {}) {
   const normalizedFormat = String(format ?? "code");
 
   switch (status) {
     case "copying":
-      return `Copying the clean ${normalizedFormat} snippet to your clipboard...`;
+      return interpolate(
+        labels.copying ??
+          "Copying the clean {{format}} snippet to your clipboard...",
+        {
+          format: normalizedFormat,
+        },
+      );
     case "copied":
-      return `The ${normalizedFormat} snippet is now in your clipboard.`;
+      return interpolate(
+        labels.copied ?? "The {{format}} snippet is now in your clipboard.",
+        {
+          format: normalizedFormat,
+        },
+      );
     case "error":
-      return `Clipboard access failed. Try again or check the browser permission.`;
+      return interpolate(
+        labels.error ??
+          "Clipboard access failed. Try again or check the browser permission.",
+        {
+          format: normalizedFormat,
+        },
+      );
     case "idle":
     default:
-      return `Ready to copy a clean ${normalizedFormat} snippet.`;
+      return interpolate(
+        labels.idle ?? "Ready to copy a clean {{format}} snippet.",
+        {
+          format: normalizedFormat,
+        },
+      );
   }
 }

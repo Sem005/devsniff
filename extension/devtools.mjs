@@ -1,7 +1,10 @@
 import { createCapturedRequest } from "./shared/request-utils.mjs";
+import { detectLocale, getPanelMessages } from "./shared/panel-i18n.mjs";
 
 const tabId = chrome.devtools.inspectedWindow.tabId;
 const bridgePort = chrome.runtime.connect({ name: "devsniff-devtools" });
+const locale = detectLocale();
+const messages = getPanelMessages(locale);
 
 bridgePort.postMessage({
   type: "devtools:init",
@@ -10,7 +13,7 @@ bridgePort.postMessage({
 
 chrome.devtools.panels.create(
   "DevSniff",
-  "",
+  "icons/icon-16.png",
   `panel.html?tabId=${tabId}`,
   () => {},
 );
@@ -22,6 +25,9 @@ chrome.devtools.network.onRequestFinished.addListener(async (harEntry) => {
     const capturedRequest = await createCapturedRequest(
       harEntry,
       `${tabId}-${requestSequence}`,
+      {
+        fallbackLabel: messages.requests.fallbackLabel,
+      },
     );
 
     requestSequence += 1;

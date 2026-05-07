@@ -6,6 +6,11 @@ import {
   getCopyFeedbackMessage,
 } from "./shared/clipboard-utils.mjs";
 import {
+  detectLocale,
+  getPanelMessages,
+  interpolate,
+} from "./shared/panel-i18n.mjs";
+import {
   cleanHeaders,
   DETAIL_TABS,
   escapeHtml,
@@ -20,11 +25,30 @@ import {
   truncateUrl,
 } from "./shared/request-utils.mjs";
 
+const locale = detectLocale();
+const messages = getPanelMessages(locale);
+
 const searchInput = document.querySelector("#searchInput");
 const methodFilter = document.querySelector("#methodFilter");
 const apiOnlyToggle = document.querySelector("#apiOnlyToggle");
 const clearButton = document.querySelector("#clearButton");
 const bridgeState = document.querySelector("#bridgeState");
+const heroTitle = document.querySelector("#heroTitle");
+const heroCopy = document.querySelector("#heroCopy");
+const capturedLabel = document.querySelector("#capturedLabel");
+const capturedHelper = document.querySelector("#capturedHelper");
+const visibleLabel = document.querySelector("#visibleLabel");
+const visibleHelper = document.querySelector("#visibleHelper");
+const headersLabel = document.querySelector("#headersLabel");
+const headersHelper = document.querySelector("#headersHelper");
+const searchLabel = document.querySelector("#searchLabel");
+const methodLabel = document.querySelector("#methodLabel");
+const apiOnlyLabel = document.querySelector("#apiOnlyLabel");
+const feedKicker = document.querySelector("#feedKicker");
+const feedTitle = document.querySelector("#feedTitle");
+const detailsKicker = document.querySelector("#detailsKicker");
+const codegenKicker = document.querySelector("#codegenKicker");
+const codegenTitle = document.querySelector("#codegenTitle");
 const capturedCount = document.querySelector("#capturedCount");
 const visibleCount = document.querySelector("#visibleCount");
 const headerCount = document.querySelector("#headerCount");
@@ -45,7 +69,7 @@ const tabId = Number(urlParams.get("tabId") ?? "-1");
 const port = chrome.runtime.connect({ name: "devsniff-panel" });
 
 const state = {
-  connected: false,
+  connected: null,
   requests: [],
   selectedRequestId: null,
   detailTab: "response",
@@ -59,17 +83,11 @@ const state = {
 };
 let copyResetTimer = null;
 
-methodFilter.innerHTML = METHOD_OPTIONS.map((method) => {
-  return `<option value="${method}">${method}</option>`;
-}).join("");
+document.documentElement.lang = locale;
+document.title = messages.documentTitle;
 
-detailTabs.innerHTML = DETAIL_TABS.map((tab) => {
-  return `<button class="tab-button" data-detail-tab="${tab}" type="button">${tab}</button>`;
-}).join("");
-
-snippetTabs.innerHTML = SNIPPET_FORMATS.map((format) => {
-  return `<button class="tab-button" data-snippet-tab="${format}" type="button">${format}</button>`;
-}).join("");
+setStaticText();
+renderStaticOptions();
 
 searchInput.addEventListener("input", (event) => {
   state.filters.search = event.target.value;
@@ -184,6 +202,63 @@ if (Number.isFinite(tabId) && tabId >= 0) {
 
 render();
 
+function setStaticText() {
+  heroTitle.textContent = messages.hero.title;
+  heroCopy.textContent = messages.hero.copy;
+  bridgeState.textContent = messages.hero.bridgeConnecting;
+  capturedLabel.textContent = messages.metrics.captured.label;
+  capturedHelper.textContent = messages.metrics.captured.helper;
+  visibleLabel.textContent = messages.metrics.visible.label;
+  visibleHelper.textContent = messages.metrics.visible.helper;
+  headersLabel.textContent = messages.metrics.headers.label;
+  headersHelper.textContent = messages.metrics.headers.helper;
+  searchLabel.textContent = messages.toolbar.searchLabel;
+  searchInput.placeholder = messages.toolbar.searchPlaceholder;
+  methodLabel.textContent = messages.toolbar.methodLabel;
+  apiOnlyLabel.textContent = messages.toolbar.apiOnly;
+  clearButton.textContent = messages.toolbar.clear;
+  feedKicker.textContent = messages.feed.kicker;
+  feedTitle.textContent = messages.feed.title;
+  detailsKicker.textContent = messages.details.kicker;
+  codegenKicker.textContent = messages.codegen.kicker;
+  codegenTitle.textContent = messages.codegen.title;
+}
+
+function renderStaticOptions() {
+  methodFilter.innerHTML = METHOD_OPTIONS.map((method) => {
+    return `<option value="${method}">${escapeHtml(getMethodOptionLabel(method))}</option>`;
+  }).join("");
+
+  detailTabs.innerHTML = DETAIL_TABS.map((tab) => {
+    return `<button class="tab-button" data-detail-tab="${tab}" type="button">${escapeHtml(
+      messages.details.tabs[tab] ?? tab,
+    )}</button>`;
+  }).join("");
+
+  snippetTabs.innerHTML = SNIPPET_FORMATS.map((format) => {
+    return `<button class="tab-button" data-snippet-tab="${format}" type="button">${escapeHtml(
+      getFormatLabel(format),
+    )}</button>`;
+  }).join("");
+}
+
+function getMethodOptionLabel(method) {
+  if (method === "ALL") {
+    return messages.toolbar.methodAll;
+  }
+
+  return method;
+}
+
+function getFormatLabel(format) {
+  return messages.codegen.formats[format] ?? format;
+}
+
+function getResponseKindLabel(request) {
+  const kind = getResponseKind(request).toLowerCase();
+  return messages.responseKind[kind] ?? kind;
+}
+
 function getVisibleRequests() {
   return filterRequests(state.requests, state.filters);
 }
@@ -234,7 +309,9 @@ function render() {
   headerCount.textContent = String(
     selectedRequest ? cleanHeaders(selectedRequest.requestHeaders).length : 0,
   );
-  requestSummary.textContent = `${visibleRequests.length} visible`;
+  requestSummary.textContent = interpolate(messages.feed.summaryVisible, {
+    count: visibleRequests.length,
+  });
 
   renderBridgeState();
   renderRequestFeed(visibleRequests);
@@ -246,19 +323,27 @@ function render() {
 }
 
 function renderBridgeState() {
-  if (state.connected) {
+  if (state.connected === true) {
     bridgeState.dataset.state = "online";
-    bridgeState.textContent = `Bridge live on tab #${tabId}`;
+    bridgeState.textContent = interpolate(messages.hero.bridgeLive, { tabId });
     return;
   }
 
-  bridgeState.dataset.state = "offline";
-  bridgeState.textContent = "Bridge offline";
+  if (state.connected === false) {
+    bridgeState.dataset.state = "offline";
+    bridgeState.textContent = messages.hero.bridgeOffline;
+    return;
+  }
+
+  bridgeState.dataset.state = "connecting";
+  bridgeState.textContent = messages.hero.bridgeConnecting;
 }
 
 function renderRequestFeed(visibleRequests) {
   if (!visibleRequests.length) {
-    requestList.innerHTML = `<div class="empty-state">No request matches the current filters. Open DevTools Network activity or relax the filters.</div>`;
+    requestList.innerHTML = `<div class="empty-state">${escapeHtml(
+      messages.feed.emptyFiltered,
+    )}</div>`;
     return;
   }
 
@@ -284,7 +369,7 @@ function renderRequestFeed(visibleRequests) {
           <div class="request-card-url">${escapeHtml(truncateUrl(request.url))}</div>
           <div class="request-card-meta">
             <span>${escapeHtml(request.durationMs)} ms</span>
-            <span>${escapeHtml(getResponseKind(request))}</span>
+            <span>${escapeHtml(getResponseKindLabel(request))}</span>
           </div>
         </button>
       `;
@@ -312,11 +397,10 @@ function renderSnippetTabs() {
 
 function renderDetails(selectedRequest) {
   if (!selectedRequest) {
-    detailTitle.textContent = "Select a request";
+    detailTitle.textContent = messages.details.emptyTitle;
     detailUrl.textContent = "";
     detailMeta.innerHTML = "";
-    detailContent.textContent =
-      "Select a request to inspect headers, payload and response.";
+    detailContent.textContent = messages.details.emptyBody;
     return;
   }
 
@@ -330,25 +414,34 @@ function renderDetails(selectedRequest) {
       selectedRequest.status,
     )}</span>
     <span>${escapeHtml(selectedRequest.durationMs)} ms</span>
-    <span>${escapeHtml(getResponseKind(selectedRequest))}</span>
+    <span>${escapeHtml(getResponseKindLabel(selectedRequest))}</span>
   `;
 
   if (state.detailTab === "headers") {
-    detailContent.textContent = renderHeadersView(selectedRequest);
+    detailContent.textContent = renderHeadersView(
+      selectedRequest,
+      messages.details.headersBlock,
+    );
     return;
   }
 
   if (state.detailTab === "payload") {
-    detailContent.textContent = prettifyContent(selectedRequest.requestBody);
+    detailContent.textContent = prettifyContent(
+      selectedRequest.requestBody,
+      messages.details.noContent,
+    );
     return;
   }
 
-  detailContent.textContent = prettifyContent(selectedRequest.responseBody);
+  detailContent.textContent = prettifyContent(
+    selectedRequest.responseBody,
+    messages.details.noContent,
+  );
 }
 
 function renderCode(selectedRequest) {
   if (!selectedRequest) {
-    codeContent.textContent = "Select a request to generate code.";
+    codeContent.textContent = messages.codegen.empty;
     return;
   }
 
@@ -357,11 +450,20 @@ function renderCode(selectedRequest) {
 
 function renderCopyFeedback(selectedRequest) {
   const feedbackState = selectedRequest ? state.copyStatus : "idle";
+  const formatLabel = getFormatLabel(state.snippetTab);
 
   copyButton.disabled = !selectedRequest || state.copyStatus === "copying";
-  copyButton.textContent = getCopyButtonLabel(state.snippetTab, feedbackState);
+  copyButton.textContent = getCopyButtonLabel(
+    formatLabel,
+    feedbackState,
+    messages.copy.button,
+  );
   copyFeedback.dataset.state = selectedRequest ? feedbackState : "empty";
   copyFeedback.textContent = selectedRequest
-    ? getCopyFeedbackMessage(state.snippetTab, feedbackState)
-    : "Select a request to unlock clipboard export.";
+    ? getCopyFeedbackMessage(
+        formatLabel,
+        feedbackState,
+        messages.copy.message,
+      )
+    : messages.codegen.unlock;
 }

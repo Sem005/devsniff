@@ -1,0 +1,13 @@
+
+> devsniff@0.1.0 dev
+> next dev --webpack
+
+▲ Next.js 16.2.1 (webpack)
+- Local:         http://localhost:3000
+- Network:       http://192.168.0.3:3000
+✓ Ready in 2.9s
+  next-swc build: wasm build @next/swc-wasm-nodejs
+  Skipping creating a lockfile at D:\code\dev\devsniff\.next\dev\lock because we're using WASM bindings
+
+○ Compiling / ...
+ GET / 200 in 14.9s (next.js: 11.8s, application-code: 3.2s)

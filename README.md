@@ -1,87 +1,137 @@
-# DevSniff Starter
+# DevSniff
 
-Starter Next.js pour maquetter et coder DevSniff avant de brancher les APIs Chrome DevTools.
+DevSniff est un projet de capture et d'exploration d'appels API pour developpeurs front-end et fullstack.
 
-Le projet fournit deja:
+Le repo contient deux surfaces complementaires :
 
-- une UI de panneau reseau inspiree des DevTools
-- des captures mockees de requetes API
-- un filtrage recherche + methode
-- un detail headers / payload / response
-- des generateurs `fetch`, `axios` et `typescript`
-- un nettoyage de headers "bruiteux"
+- un starter Next.js pour prototyper rapidement l'interface, les textes et les generateurs
+- une extension Chrome DevTools MV3 pour brancher la vraie capture reseau
 
-## Getting Started
+## Ce que le projet couvre deja
 
-Lancer le serveur de dev:
+- liste de requetes avec recherche et filtre par methode
+- vue detail `headers / payload / response`
+- generation de snippets `fetch`, `axios` et `typescript`
+- nettoyage intelligent des headers inutiles
+- persistance de session cote extension avec `chrome.storage.session`
+- interface bilingue FR / EN dans l'app React
+- logique partagee entre le starter web et l'extension via `extension/shared/*`
+
+## Demarrage rapide
+
+Installer les dependances puis lancer l'app :
 
 ```bash
+npm install
 npm run dev
 ```
 
 Puis ouvrir [http://localhost:3000](http://localhost:3000).
 
-## Structure
+## Scripts utiles
+
+```bash
+npm run dev
+npm run lint
+npm run test
+npm run package:extension
+npm run build
+npx tsc --noEmit
+```
+
+## Structure du projet
 
 ```txt
 app/
   layout.tsx
   page.tsx
+extension/
+  manifest.json
+  background.mjs
+  devtools.mjs
+  panel.html
+  panel.mjs
+  shared/
 src/
+  components/
+  i18n/
   panel/
+    components/
     devsniff-starter.tsx
+    types.ts
   shared/
     mocks/
+    runtime/
     types/
   generators/
-    fetch.ts
-    axios.ts
-    typescript.ts
   utils/
-    devsniff.ts
 ```
 
-## Fichiers a modifier en premier
+## Starter Next.js
 
-- `src/shared/mocks/captured-requests.ts`
-  pour enrichir les cas de donnees de demo
-- `src/generators/*`
-  pour ajuster le code produit par format
+Le starter dans `app/` et `src/` sert a travailler vite sur le produit sans dependre immediatement des APIs Chrome.
+
+Il fournit deja :
+
+- une UI de panneau proche du rendu final
+- des captures mockees dans `src/shared/mocks/captured-requests.ts`
+- des composants de panneau reutilisables dans `src/panel/components/`
+- une couche i18n React dans `src/i18n/`
+- des wrappers types vers le runtime partage
+
+Fichiers utiles a modifier en premier :
+
 - `src/panel/devsniff-starter.tsx`
-  pour brancher la vraie source de donnees ou faire evoluer l'UX
+- `src/panel/components/*`
+- `src/i18n/resources.ts`
+- `src/shared/mocks/captured-requests.ts`
 - `src/utils/devsniff.ts`
-  pour affiner les regles de filtrage et de nettoyage de headers
-- `extension/shared/*`
-  source de verite commune pour l'extension Chrome et le starter Next
-
-## Etape suivante conseillee
-
-Remplacer `mockCapturedRequests` par un adaptateur de capture reel issu de l'extension Chrome:
-
-1. creer une couche `src/adapters/devtools`
-2. mapper les objets Chrome vers `CapturedRequest`
-3. injecter cette source dans le panneau
-4. garder les generateurs inchanges
-
-## Verification
-
-```bash
-npm run lint
-npm run build
-```
-
-Le starter reste volontairement mock-driven pour accelerer le design produit avant l'integration MV3.
+- `src/generators/*`
 
 ## Extension Chrome
 
-Un scaffold Chrome DevTools MV3 autonome est maintenant disponible dans `extension/`.
+Le dossier `extension/` contient le scaffold MV3 du vrai panneau DevTools.
 
-- page DevTools
-- panneau `DevSniff`
-- bridge de capture via background worker
-- session par onglet persistée dans `chrome.storage.session`
-- UI de filtre, details et generation de code
-- copier presse-papiers avec feedback fin
-- noyau runtime mutualise dans `extension/shared/*`
+Fonctionnalites deja branchees :
 
-Voir [extension/README.md](d:/code/dev/devsniff/extension/README.md) pour le chargement en mode unpacked.
+- creation du panneau `DevSniff` dans les DevTools
+- capture via `chrome.devtools.network.onRequestFinished`
+- bridge `devtools -> background -> panel`
+- persistance de session par onglet
+- filtres, details, generation de code et copie presse-papiers
+- textes localises dans le panneau de l'extension
+- packaging de l'extension via `npm run package:extension`
+
+Pour tester dans Chrome :
+
+1. ouvrir `chrome://extensions`
+2. activer `Developer mode`
+3. cliquer sur `Load unpacked`
+4. selectionner le dossier `extension/`
+5. ouvrir une page web puis les DevTools
+6. ouvrir l'onglet `DevSniff`
+
+Voir aussi `extension/README.md`.
+Pour la validation manuelle avant release, voir `extension/QA-CHECKLIST.md`.
+
+## Architecture partagee
+
+La source de verite metier vit dans `extension/shared/*`.
+
+On y trouve notamment :
+
+- le nettoyage et le filtrage des requetes
+- la normalisation des donnees capturees
+- la generation des snippets
+- les utilitaires de copie
+
+Le starter React consomme cette logique via des wrappers dans `src/shared/runtime/*`.
+
+## Etat actuel
+
+Le repo est aujourd'hui organise pour travailler en parallele sur :
+
+- l'experience produit et les textes dans l'app Next
+- la capture reelle et l'integration Chrome dans l'extension
+
+Le starter web reste volontairement utile meme si l'extension existe deja, parce qu'il permet de faire evoluer rapidement l'UX, le copywriting et les generateurs avant les contraintes du navigateur.

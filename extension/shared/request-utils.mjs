@@ -23,6 +23,7 @@ const NOISE_HEADERS = new Set([
   "accept-encoding",
   "connection",
   "content-length",
+  "cookie",
   "host",
   "origin",
   "priority",
@@ -33,11 +34,30 @@ const NOISE_HEADERS = new Set([
   "sec-fetch-dest",
   "sec-fetch-mode",
   "sec-fetch-site",
+  "set-cookie",
   "user-agent",
 ]);
 
+const SENSITIVE_HEADERS = new Set([
+  "authorization",
+  "cookie",
+  "proxy-authorization",
+  "set-cookie",
+  "x-api-key",
+]);
+
+const JSON_MIME_HINTS = ["json", "+json", "graphql"];
+
 function asArray(value) {
   return Array.isArray(value) ? value : [];
+}
+
+function isBlank(value) {
+  return String(value ?? "").trim().length === 0;
+}
+
+function normalizeMimeType(mimeType) {
+  return String(mimeType ?? "").split(";")[0].trim().toLowerCase();
 }
 
 function getResponseContent(entry) {
@@ -76,11 +96,28 @@ export function cleanHeaders(headers) {
 }
 
 export function isJsonMimeType(mimeType) {
-  return String(mimeType ?? "").toLowerCase().includes("json");
+  const normalizedMimeType = normalizeMimeType(mimeType);
+  return JSON_MIME_HINTS.some((hint) => normalizedMimeType.includes(hint));
+}
+
+export function maskSensitiveHeaderValue(name, value) {
+  const normalizedName = String(name ?? "").trim().toLowerCase();
+  const normalizedValue = String(value ?? "").trim();
+
+  if (!SENSITIVE_HEADERS.has(normalizedName)) {
+    return normalizedValue;
+  }
+
+  if (normalizedName === "authorization") {
+    const [scheme] = normalizedValue.split(/\s+/, 1);
+    return scheme ? `${scheme} ••••` : "••••";
+  }
+
+  return "••••";
 }
 
 export function tryParseJson(value) {
-  if (!value || value.trim().length === 0) {
+  if (isBlank(value)) {
     return { ok: false, value: null };
   }
 
@@ -97,14 +134,14 @@ export function tryParseJson(value) {
   }
 }
 
-export function prettifyContent(value) {
+export function prettifyContent(value, emptyLabel = "") {
   const parsed = tryParseJson(value);
 
   if (parsed.ok) {
     return JSON.stringify(parsed.value, null, 2);
   }
 
-  return value && value.trim().length ? value : "No content captured.";
+  return isBlank(value) ? emptyLabel : String(value);
 }
 
 export function truncateUrl(url, maxLength = 72) {
@@ -161,40 +198,58 @@ export function getResponseKind(request) {
     return "JSON";
   }
 
-  if (!request.responseBody) {
+  if (isBlank(request.responseBody)) {
     return "Empty";
   }
 
   return "Text";
 }
 
-export function renderHeadersView(request) {
+export function renderHeadersView(request, labels = {}) {
   const requestHeaders = normalizeHeaders(request.requestHeaders)
-    .map((header) => `${header.name}: ${header.value}`)
+    .map((header) => `${header.name}: ${maskSensitiveHeaderValue(header.name, header.value)}`)
     .join("\n");
   const responseHeaders = normalizeHeaders(request.responseHeaders)
-    .map((header) => `${header.name}: ${header.value}`)
+    .map((header) => `${header.name}: ${maskSensitiveHeaderValue(header.name, header.value)}`)
     .join("\n");
+  const requestTitle = labels.requestTitle ?? "# Request headers";
+  const responseTitle = labels.responseTitle ?? "# Response headers";
+  const emptyRequest = labels.emptyRequest ?? "No request headers captured.";
+  const emptyResponse = labels.emptyResponse ?? "No response headers captured.";
 
   return [
-    "# Request headers",
-    requestHeaders || "No request headers captured.",
+    requestTitle,
+    requestHeaders || emptyRequest,
     "",
-    "# Response headers",
-    responseHeaders || "No response headers captured.",
+    responseTitle,
+    responseHeaders || emptyResponse,
   ].join("\n");
 }
 
 export function isLikelyApiRequest(request) {
   const url = String(request.url ?? "").toLowerCase();
-  const mimeType = String(request.responseMimeType ?? "").toLowerCase();
+  const mimeType = normalizeMimeType(request.responseMimeType);
   const method = String(request.method ?? "GET").toUpperCase();
+  const requestHeaders = normalizeHeaders(request.requestHeaders);
+  const acceptHeader = getHeaderValue(requestHeaders, "accept").toLowerCase();
+  const contentTypeHeader = normalizeMimeType(
+    getHeaderValue(requestHeaders, "content-type"),
+  );
+  const hasAuthHeader = requestHeaders.some((header) => {
+    const normalizedName = header.name.toLowerCase();
+    return normalizedName === "authorization" || normalizedName === "x-api-key";
+  });
 
   if (STATIC_RESOURCE_HINTS.some((extension) => url.includes(extension))) {
     return false;
   }
 
-  if (mimeType.includes("json") || mimeType.includes("graphql")) {
+  if (
+    hasAuthHeader ||
+    isJsonMimeType(mimeType) ||
+    isJsonMimeType(acceptHeader) ||
+    isJsonMimeType(contentTypeHeader)
+  ) {
     return true;
   }
 
@@ -228,7 +283,7 @@ export function filterRequests(requests, filters) {
   });
 }
 
-export function createLabelFromUrl(url) {
+export function createLabelFromUrl(url, fallbackLabel = "Captured request") {
   try {
     const parsedUrl = new URL(url);
     const segments = parsedUrl.pathname.split("/").filter(Boolean);
@@ -237,7 +292,11 @@ export function createLabelFromUrl(url) {
         return `#${segment}`;
       }
 
-      return segment.replace(/[-_]/g, " ");
+      try {
+        return decodeURIComponent(segment).replace(/[-_]/g, " ");
+      } catch {
+        return segment.replace(/[-_]/g, " ");
+      }
     });
 
     if (interestingSegments.length === 0) {
@@ -248,11 +307,38 @@ export function createLabelFromUrl(url) {
       .map((segment) => segment.charAt(0).toUpperCase() + segment.slice(1))
       .join(" / ");
   } catch {
-    return "Captured request";
+    return fallbackLabel;
   }
 }
 
-export async function createCapturedRequest(entry, id) {
+function getRequestBody(entry) {
+  const requestBody = entry?.request?.postData?.text;
+
+  if (!isBlank(requestBody)) {
+    return String(requestBody);
+  }
+
+  const params = asArray(entry?.request?.postData?.params)
+    .map((param) => ({
+      name: String(param?.name ?? "").trim(),
+      value: String(param?.value ?? "").trim(),
+    }))
+    .filter((param) => param.name.length > 0);
+
+  if (params.length === 0) {
+    return "";
+  }
+
+  const serializedParams = new URLSearchParams();
+
+  for (const param of params) {
+    serializedParams.append(param.name, param.value);
+  }
+
+  return serializedParams.toString();
+}
+
+export async function createCapturedRequest(entry, id, labels = {}) {
   const requestHeaders = normalizeHeaders(entry?.request?.headers);
   const responseHeaders = normalizeHeaders(entry?.response?.headers);
   const responseMimeType =
@@ -263,7 +349,10 @@ export async function createCapturedRequest(entry, id) {
 
   const capturedRequest = {
     id,
-    label: createLabelFromUrl(entry?.request?.url ?? ""),
+    label: createLabelFromUrl(
+      entry?.request?.url ?? "",
+      labels.fallbackLabel ?? "Captured request",
+    ),
     method: String(entry?.request?.method ?? "GET").toUpperCase(),
     url: String(entry?.request?.url ?? ""),
     status: Number(entry?.response?.status ?? 0),
@@ -271,7 +360,7 @@ export async function createCapturedRequest(entry, id) {
     startedAt: entry?.startedDateTime ?? new Date().toISOString(),
     requestHeaders,
     responseHeaders,
-    requestBody: entry?.request?.postData?.text ?? "",
+    requestBody: getRequestBody(entry),
     responseBody,
     responseMimeType,
     isApiCandidate: false,

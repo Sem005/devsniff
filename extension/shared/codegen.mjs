@@ -1,5 +1,35 @@
 import { cleanHeaders, tryParseJson } from "./request-utils.mjs";
 
+function getHeaderValue(headers, headerName) {
+  const normalizedName = String(headerName ?? "").toLowerCase();
+
+  return (
+    headers.find((header) => String(header.name ?? "").toLowerCase() === normalizedName)
+      ?.value ?? ""
+  );
+}
+
+function normalizeMimeType(mimeType) {
+  return String(mimeType ?? "").split(";")[0].trim().toLowerCase();
+}
+
+function isFormUrlEncodedMimeType(mimeType) {
+  return normalizeMimeType(mimeType) === "application/x-www-form-urlencoded";
+}
+
+function tryParseFormEncodedEntries(value) {
+  const normalizedValue = String(value ?? "").trim();
+
+  if (!normalizedValue) {
+    return null;
+  }
+
+  const params = new URLSearchParams(normalizedValue);
+  const entries = Array.from(params.entries());
+
+  return entries.length > 0 ? entries : null;
+}
+
 function createHeaderBlock(request) {
   const headers = cleanHeaders(request.requestHeaders);
 
@@ -17,6 +47,23 @@ function createHeaderBlock(request) {
 function createJsonBodyBlock(propertyName, request) {
   if (!request.requestBody || request.method === "GET") {
     return "";
+  }
+
+  const contentType = getHeaderValue(request.requestHeaders, "content-type");
+
+  if (isFormUrlEncodedMimeType(contentType)) {
+    const entries = tryParseFormEncodedEntries(request.requestBody);
+
+    if (entries) {
+      const serializedEntries = entries
+        .map(
+          ([name, value]) =>
+            `    [${JSON.stringify(name)}, ${JSON.stringify(value)}],`,
+        )
+        .join("\n");
+
+      return `  ${propertyName}: new URLSearchParams([\n${serializedEntries}\n  ]).toString(),\n`;
+    }
   }
 
   const parsed = tryParseJson(request.requestBody);

@@ -1,9 +1,9 @@
 <!doctype html>
-<html lang="fr">
+<html lang="en">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>DevSniff Panel</title>
+    <title>DevSniff</title>
     <link rel="stylesheet" href="panel.css" />
   </head>
   <body>
@@ -11,65 +11,57 @@
       <header class="hero">
         <div>
           <p class="eyebrow">DevSniff</p>
-          <h1>Capture APIs, inspect payloads, generate clean code.</h1>
-          <p class="hero-copy">
-            The panel is connected to the current inspected tab through the
-            DevTools bridge and keeps its session in the extension worker.
-          </p>
+          <h1 id="heroTitle"></h1>
+          <p class="hero-copy" id="heroCopy"></p>
         </div>
-        <div class="bridge-state" id="bridgeState">Connecting bridge...</div>
+        <div class="bridge-state" id="bridgeState"></div>
       </header>
 
       <section class="metrics">
         <article class="metric-card">
-          <span class="metric-label">Captured calls</span>
+          <span class="metric-label" id="capturedLabel"></span>
           <strong class="metric-value" id="capturedCount">0</strong>
-          <span class="metric-helper">Worker session memory</span>
+          <span class="metric-helper" id="capturedHelper"></span>
         </article>
         <article class="metric-card">
-          <span class="metric-label">Visible after filters</span>
+          <span class="metric-label" id="visibleLabel"></span>
           <strong class="metric-value" id="visibleCount">0</strong>
-          <span class="metric-helper">Search + method + API only</span>
+          <span class="metric-helper" id="visibleHelper"></span>
         </article>
         <article class="metric-card">
-          <span class="metric-label">Headers kept for snippets</span>
+          <span class="metric-label" id="headersLabel"></span>
           <strong class="metric-value" id="headerCount">0</strong>
-          <span class="metric-helper">Browser noise removed</span>
+          <span class="metric-helper" id="headersHelper"></span>
         </article>
       </section>
 
       <section class="toolbar">
         <label class="field field-grow">
-          <span>Search URL</span>
-          <input
-            autocomplete="off"
-            id="searchInput"
-            placeholder="projects, auth, graphql..."
-            type="search"
-          />
+          <span id="searchLabel"></span>
+          <input autocomplete="off" id="searchInput" type="search" />
         </label>
 
         <label class="field">
-          <span>Method</span>
+          <span id="methodLabel"></span>
           <select id="methodFilter"></select>
         </label>
 
         <label class="toggle">
           <input checked id="apiOnlyToggle" type="checkbox" />
-          <span>API only</span>
+          <span id="apiOnlyLabel"></span>
         </label>
 
-        <button class="ghost-button" id="clearButton" type="button">Clear</button>
+        <button class="ghost-button" id="clearButton" type="button"></button>
       </section>
 
       <main class="workspace">
         <section class="panel-card request-feed">
           <div class="section-head">
             <div>
-              <p class="section-kicker">Session Capture</p>
-              <h2>Request feed</h2>
+              <p class="section-kicker" id="feedKicker"></p>
+              <h2 id="feedTitle"></h2>
             </div>
-            <span class="section-counter" id="requestSummary">0 visible</span>
+            <span class="section-counter" id="requestSummary">0</span>
           </div>
           <div class="request-list" id="requestList"></div>
         </section>
@@ -78,31 +70,27 @@
           <section class="panel-card">
             <div class="section-head">
               <div>
-                <p class="section-kicker">Request Details</p>
-                <h2 id="detailTitle">Select a request</h2>
+                <p class="section-kicker" id="detailsKicker"></p>
+                <h2 id="detailTitle"></h2>
                 <p class="detail-url" id="detailUrl"></p>
               </div>
               <div class="tab-row" id="detailTabs"></div>
             </div>
             <div class="detail-meta" id="detailMeta"></div>
-            <pre class="code-block" id="detailContent">Select a request to inspect headers, payload and response.</pre>
+            <pre class="code-block" id="detailContent"></pre>
           </section>
 
           <section class="panel-card">
             <div class="section-head">
               <div>
-                <p class="section-kicker">Code Generation</p>
-                <h2>Fetch, Axios, TypeScript</h2>
+                <p class="section-kicker" id="codegenKicker"></p>
+                <h2 id="codegenTitle"></h2>
               </div>
-              <button class="primary-button" id="copyButton" type="button">
-                Copy fetch
-              </button>
+              <button class="primary-button" id="copyButton" type="button"></button>
             </div>
             <div class="tab-row" id="snippetTabs"></div>
-            <p class="copy-feedback" id="copyFeedback">
-              Select a request to unlock clipboard export.
-            </p>
-            <pre class="code-block" id="codeContent">Select a request to generate code.</pre>
+            <p class="copy-feedback" id="copyFeedback"></p>
+            <pre class="code-block" id="codeContent"></pre>
           </section>
         </section>
       </main>

@@ -1,41 +1,48 @@
+"use client";
+
+import { useTranslation } from "react-i18next";
+import { LanguageSwitcher } from "@/src/components/language-switcher";
 import { DevSniffStarter } from "@/src/panel/devsniff-starter";
 
 export default function Home() {
+  const { t } = useTranslation();
+
   return (
     <main className="mx-auto flex w-full max-w-7xl flex-1 flex-col gap-8 px-4 py-8 sm:px-6 lg:px-8 lg:py-12">
       <section className="glass-panel overflow-hidden rounded-[32px]">
         <div className="grid gap-8 px-6 py-8 lg:grid-cols-[1.1fr_0.9fr] lg:px-10 lg:py-10">
           <div>
             <p className="text-xs uppercase tracking-[0.34em] text-[var(--ink-soft)]">
-              DevSniff Starter
+              {t("home.eyebrow")}
             </p>
             <h1 className="mt-4 max-w-3xl text-4xl font-semibold leading-tight text-[var(--ink-strong)] sm:text-5xl">
-              A coded foundation for the API capture and mockup workflow.
+              {t("home.title")}
             </h1>
             <p className="mt-5 max-w-2xl text-base leading-8 text-[var(--ink-soft)] sm:text-lg">
-              This starter turns the empty Next.js app into a working DevSniff
-              sandbox: mock network captures, request inspection, smart header
-              cleanup and generated Fetch, Axios and TypeScript snippets.
+              {t("home.description")}
             </p>
 
             <div className="mt-8 flex flex-wrap gap-3">
-              <Badge>Session capture</Badge>
-              <Badge>Request explorer</Badge>
-              <Badge>Smart cleaning</Badge>
-              <Badge>Code generation</Badge>
+              <Badge>{t("home.badges.sessionCapture")}</Badge>
+              <Badge>{t("home.badges.requestExplorer")}</Badge>
+              <Badge>{t("home.badges.smartCleaning")}</Badge>
+              <Badge>{t("home.badges.codeGeneration")}</Badge>
             </div>
           </div>
 
           <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-1">
+            <div className="flex justify-end">
+              <LanguageSwitcher />
+            </div>
             <FeatureCard
-              kicker="What is already wired"
-              title="Starter scope"
-              copy="Shared types, mock captured calls, generators and a panel-like UI are ready to extend."
+              kicker={t("home.cards.wired.kicker")}
+              title={t("home.cards.wired.title")}
+              copy={t("home.cards.wired.copy")}
             />
             <FeatureCard
-              kicker="Next coding step"
-              title="Chrome DevTools bridge"
-              copy="Replace the local fixture source with the DevTools Network API and keep the rest of the UI contract stable."
+              kicker={t("home.cards.nextStep.kicker")}
+              title={t("home.cards.nextStep.title")}
+              copy={t("home.cards.nextStep.copy")}
             />
           </div>
         </div>
@@ -43,23 +50,23 @@ export default function Home() {
 
       <DevSniffStarter />
 
-      <section className="grid gap-4 lg:grid-cols-3">
+      {/* <section className="grid gap-4 lg:grid-cols-3">
         <FeatureCard
-          kicker="Architecture"
-          title="Shared-first modules"
-          copy="Core logic now lives under extension/shared, with typed wrappers in src/ so the starter and the MV3 panel stay aligned."
+          kicker={t("home.cards.architecture.kicker")}
+          title={t("home.cards.architecture.title")}
+          copy={t("home.cards.architecture.copy")}
         />
         <FeatureCard
-          kicker="Workflow"
-          title="Mock first, APIs second"
-          copy="The UI and codegen are already testable without Chrome APIs, which keeps the build loop fast while shaping the product."
+          kicker={t("home.cards.workflow.kicker")}
+          title={t("home.cards.workflow.title")}
+          copy={t("home.cards.workflow.copy")}
         />
         <FeatureCard
-          kicker="Delivery"
-          title="Ready for iteration"
-          copy="You can now add real capture adapters, persistence and clipboard polish without cleaning boilerplate first."
+          kicker={t("home.cards.delivery.kicker")}
+          title={t("home.cards.delivery.title")}
+          copy={t("home.cards.delivery.copy")}
         />
-      </section>
+      </section> */}
     </main>
   );
 }

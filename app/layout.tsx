@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
+import { AppI18nProvider } from "@/src/components/app-i18n-provider";
 import "./globals.css";
 
 export const metadata: Metadata = {
   title: "DevSniff Starter",
   description:
-    "Starter Next.js pour concevoir l'n DevSniff, simuler le panneau DevTools et préparer les générateurs de code.",
+    "Next.js starter to design DevSniff, simulate the DevTools panel, and prepare the code generators.",
 };
 
 export default function RootLayout({
@@ -13,8 +14,18 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="fr" className="h-full antialiased">
-      <body className="min-h-full flex flex-col">{children}</body>
+    <html
+      lang="en"
+      className="h-full antialiased notranslate"
+      suppressHydrationWarning
+      translate="no"
+    >
+      <body
+        className="min-h-full flex flex-col notranslate"
+        suppressHydrationWarning
+      >
+        <AppI18nProvider>{children}</AppI18nProvider>
+      </body>
     </html>
   );
 }
