@@ -126,12 +126,3 @@ On y trouve notamment :
 - les utilitaires de copie
 
 Le starter React consomme cette logique via des wrappers dans `src/shared/runtime/*`.
-
-## Etat actuel
-
-Le repo est aujourd'hui organise pour travailler en parallele sur :
-
-- l'experience produit et les textes dans l'app Next
-- la capture reelle et l'integration Chrome dans l'extension
-
-Le starter web reste volontairement utile meme si l'extension existe deja, parce qu'il permet de faire evoluer rapidement l'UX, le copywriting et les generateurs avant les contraintes du navigateur.
